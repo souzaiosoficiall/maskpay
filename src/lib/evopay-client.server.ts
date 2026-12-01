@@ -6,36 +6,19 @@
  * @see https://docs.partners.evopay.cash/pt/guide/authentication
  */
 
-export type EvoPayRoute = 'WHITE' | 'BLACK';
-
 interface ProviderRequestOptions {
   method?: 'GET' | 'POST';
   body?: Record<string, unknown>;
-  /** WHITE → EVOPAY_API_TOKEN | BLACK → EVOPAY_API_TOKEN_BLACK */
-  route?: EvoPayRoute;
 }
 
-function resolveEvoPayToken(route: EvoPayRoute = 'WHITE'): string {
-  if (route === 'BLACK') {
-    const black =
-      process.env['EVOPAY_API_TOKEN_BLACK'] ||
-      process.env['EVOPAY_BLACK_API_TOKEN'];
-    if (!black) {
-      console.error('[Audit] EVOPAY_API_TOKEN_BLACK is NOT configured.');
-      throw new Error(
-        'Configuração de pagamento da rota BLACK ausente. Contate o suporte.',
-      );
-    }
-    return black.trim();
-  }
-  const white = process.env['EVOPAY_API_TOKEN'];
-  if (!white) {
+function resolveEvoPayToken(): string {
+  const token = process.env['EVOPAY_API_TOKEN'];
+  if (!token) {
     console.error('[Audit] EVOPAY_API_TOKEN is NOT configured in the environment.');
     throw new Error('Configuração de pagamento ausente. Contate o suporte.');
   }
-  return white.trim();
+  return token.trim();
 }
-
 
 function sanitizeProviderMessage(msg: string): string {
   let s = String(msg || '').trim();
@@ -49,15 +32,13 @@ function sanitizeProviderMessage(msg: string): string {
 }
 
 export async function callEvoPay(endpoint: string, options: ProviderRequestOptions = {}) {
-  const route: EvoPayRoute = options.route === 'BLACK' ? 'BLACK' : 'WHITE';
-  const token = resolveEvoPayToken(route);
+  const token = resolveEvoPayToken();
 
   const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const url = `https://api.evopay.cash/v1${path}`;
   const method = options.method || 'GET';
 
   console.log(`[Audit] Calling ${method} ${url}`, {
-    route,
     bodyKeys: options.body ? Object.keys(options.body) : [],
   });
 

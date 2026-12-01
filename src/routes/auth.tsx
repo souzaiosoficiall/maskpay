@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { useState, useEffect } from 'react';
 import { User, Building2, ArrowRight, Eye, EyeOff, Loader2, CheckCircle2, ArrowLeft } from 'lucide-react';
 import { cn, formatAppError } from '@/lib/utils';
+import { isNetworkError, logAuthNetworkError, NETWORK_ERROR_MESSAGE } from '@/lib/auth-errors';
 import maskPlatformAsset from "@/lib/mask-asset";
 import { AuthVisualPanel } from '@/components/AuthVisualPanel';
 import { useServerFn } from '@tanstack/react-start';
@@ -117,7 +118,6 @@ function AuthPage() {
   const [document, setDocument] = useState('');
   const [phone, setPhone] = useState('');
   const [revenue, setRevenue] = useState('');
-  const [accountRoute, setAccountRoute] = useState<'WHITE' | 'BLACK' | ''>('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -278,6 +278,13 @@ function AuthPage() {
         });
 
         if (loginError) {
+          if (isNetworkError(loginError)) {
+            logAuthNetworkError('user-login', loginError);
+            setError(NETWORK_ERROR_MESSAGE);
+            toast.error(NETWORK_ERROR_MESSAGE);
+            setIsLoading(false);
+            return;
+          }
           let msg = loginError.message;
           if (msg === 'Invalid login credentials' || msg.includes('User not found') || msg.includes('does not exist') || msg.includes('Invalid login credentials')) {
             // First check if the email exists in profiles but is blocked/rejected
@@ -358,14 +365,14 @@ function AuthPage() {
         return;
       }
 
-      if (step < 4) {
+      if (step < 3) {
         setStep(step + 1);
         setIsLoading(false);
         return;
       }
 
 
-      // Validation for step 4 (Sign up finalization)
+      // Validation for step 3 (Sign up finalization)
       if (password.length < 6) {
         setError('A senha deve ter no mínimo 6 caracteres');
 
@@ -379,7 +386,7 @@ function AuthPage() {
         return;
       }
 
-      if (step === 4 && !acceptTerms) {
+      if (step === 3 && !acceptTerms) {
         setError('Você deve aceitar os termos de serviço');
         setIsLoading(false);
         return;
@@ -410,7 +417,6 @@ function AuthPage() {
             phone: phone.trim(),
             revenue_bracket: revenue || null,
             account_type: accountType,
-            account_route: accountRoute || 'WHITE',
           },
         },
       });
@@ -429,7 +435,6 @@ function AuthPage() {
               phone: phone.trim(),
               revenue: revenue || undefined,
               accountType: accountType as 'PF' | 'PJ',
-              accountRoute: (accountRoute || 'WHITE') as 'WHITE' | 'BLACK',
             },
           });
         } catch (syncErr) {
@@ -713,14 +718,14 @@ function AuthPage() {
 
         {!awaitingEmailConfirm && isRegister && (
           <div className="flex items-center justify-center gap-2 mb-6 md:mb-8">
-            {[1, 2, 3, 4].map((s) => (
+            {[1, 2, 3].map((s) => (
               <div key={s} className="flex items-center">
                 <div className={cn(
                   "w-1.5 h-1.5 md:w-2 md:h-2 rounded-full transition-all duration-500",
                   step === s ? "bg-primary w-6 md:w-8" : 
                   step > s ? "bg-primary/40" : "bg-white/10"
                 )} />
-                {s < 4 && <div className="w-1.5 md:w-2" />}
+                {s < 3 && <div className="w-1.5 md:w-2" />}
               </div>
             ))}
           </div>
@@ -965,59 +970,6 @@ function AuthPage() {
 
                   {step === 3 && (
                     <div className="space-y-4">
-                      <Label className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground/50 block mb-2">
-                        Qual o risco MED da sua operação?
-                      </Label>
-                      <p className="text-[11px] text-muted-foreground/70 leading-relaxed mb-2">
-                        Isso define a rota de processamento e as taxas da sua conta.
-                      </p>
-                      <div className="grid grid-cols-1 gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setAccountRoute('WHITE')}
-                          className={cn(
-                            "flex flex-col items-start gap-1 p-5 rounded-xl border-2 transition-all text-left",
-                            accountRoute === 'WHITE'
-                              ? "border-primary bg-primary/5 text-foreground"
-                              : "border-white/5 bg-white/5 text-muted-foreground hover:border-white/10"
-                          )}
-                        >
-                          <span className="font-black text-xs uppercase tracking-widest flex items-center gap-2">
-                            WHITE — Risco baixo
-                            {accountRoute === 'WHITE' && (
-                              <span className="w-2 h-2 rounded-full bg-primary shadow-[0_0_10px_rgba(255,255,255,0.5)]" />
-                            )}
-                          </span>
-                          <span className="text-[10px] font-medium opacity-70">
-                            Operações mais conservadoras. Taxas da rota WHITE.
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setAccountRoute('BLACK')}
-                          className={cn(
-                            "flex flex-col items-start gap-1 p-5 rounded-xl border-2 transition-all text-left",
-                            accountRoute === 'BLACK'
-                              ? "border-primary bg-primary/5 text-foreground"
-                              : "border-white/5 bg-white/5 text-muted-foreground hover:border-white/10"
-                          )}
-                        >
-                          <span className="font-black text-xs uppercase tracking-widest flex items-center gap-2">
-                            BLACK — Risco alto
-                            {accountRoute === 'BLACK' && (
-                              <span className="w-2 h-2 rounded-full bg-primary shadow-[0_0_10px_rgba(255,255,255,0.5)]" />
-                            )}
-                          </span>
-                          <span className="text-[10px] font-medium opacity-70">
-                            Operações de maior risco. Taxas e adquirente da rota BLACK.
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {step === 4 && (
-                    <div className="space-y-4">
                       <div className="space-y-2">
                         <Label htmlFor="reg-password" className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground/50">Senha</Label>
                         <div className="relative">
@@ -1106,18 +1058,18 @@ function AuthPage() {
                 {!(isForgot && forgotSent) && (
                 <Button 
                   type="submit" 
-                  disabled={isLoading || isValidatingCPF || (step === 4 && !acceptTerms) || (step === 3 && !accountRoute)}
+                  disabled={isLoading || isValidatingCPF || (step === 3 && !acceptTerms)}
                   className={cn(
                     "bg-white text-black hover:bg-white/90 h-14 rounded-full text-sm font-black transition-all shadow-xl shadow-white/5 flex items-center justify-center gap-2 uppercase tracking-widest",
                     isLogin || isForgot || step === 1 ? "w-full" : "flex-1",
-                    (isLoading || isValidatingCPF || (step === 4 && !acceptTerms) || (step === 3 && !accountRoute)) && "opacity-50 cursor-not-allowed"
+                    (isLoading || isValidatingCPF || (step === 3 && !acceptTerms)) && "opacity-50 cursor-not-allowed"
                   )}
                 >
                 {isLoading || isValidatingCPF ? (
                   <Loader2 className="animate-spin h-4 w-4" />
                 ) : (
                   <>
-                    {isForgot ? 'Enviar link' : isLogin ? 'Entrar' : step === 4 ? 'Finalizar' : 'Continuar'}
+                    {isForgot ? 'Enviar link' : isLogin ? 'Entrar' : step === 3 ? 'Finalizar' : 'Continuar'}
                     {!isForgot && <ArrowRight className="w-4 h-4" />}
                   </>
                 )}

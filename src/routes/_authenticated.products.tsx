@@ -45,7 +45,7 @@ function ProductsPage() {
     mutationFn: async () => {
       const amount = parseFloat(String(form.amount).replace(',', '.'));
       if (!form.title.trim()) throw new Error('Informe o título.');
-      if (!amount || amount < 1) throw new Error('Valor mínimo R$ 1,00.');
+      if (!amount || amount < 2) throw new Error('Valor mínimo R$ 2,00.');
       const payload = {
         title: form.title.trim(),
         description: form.description.trim(),

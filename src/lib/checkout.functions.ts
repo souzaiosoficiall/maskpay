@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { fetchPlatformFees, getUserPaymentRoute } from "./platform-fees.server";
-import { calculateDepositAmounts } from "./fees-logic";
+import { fetchPlatformFees } from "./platform-fees.server";
+import { calculateDepositAmounts, MIN_DEPOSIT_AMOUNT } from "./fees-logic";
 import { callEvoPay } from "./evopay-client.server";
 
 const feedbackSchema = z.object({
@@ -76,7 +76,7 @@ export const createProduct = createServerFn({ method: "POST" })
       .object({
         title: z.string().min(2).max(120),
         description: z.string().max(2000).optional().default(""),
-        amount: z.number().min(1),
+        amount: z.number().min(MIN_DEPOSIT_AMOUNT),
         icon_url: z.string().max(2_500_000).optional().nullable(),
         active: z.boolean().optional().default(true),
       })
@@ -112,7 +112,7 @@ export const updateProduct = createServerFn({ method: "POST" })
         id: z.string().uuid(),
         title: z.string().min(2).max(120).optional(),
         description: z.string().max(2000).optional(),
-        amount: z.number().min(1).optional(),
+        amount: z.number().min(MIN_DEPOSIT_AMOUNT).optional(),
         icon_url: z.string().max(2_500_000).optional().nullable(),
         active: z.boolean().optional(),
       })
@@ -326,11 +326,11 @@ export const createCheckoutPayment = createServerFn({ method: "POST" })
 
     const merchantId = page.user_id as string;
     const amount = Number(product.amount);
-    if (!amount || amount < 1) throw new Error("Valor inválido.");
+    if (!amount || amount < MIN_DEPOSIT_AMOUNT) throw new Error("Valor inválido.");
 
-    const paymentRoute = await getUserPaymentRoute(supabaseAdmin, merchantId);
-    const feesResp = await fetchPlatformFees(supabaseAdmin, paymentRoute);
+    const feesResp = await fetchPlatformFees();
     const { feeAmount, netAmount } = calculateDepositAmounts(amount, feesResp.deposit);
+    if (netAmount <= 0) throw new Error("Valor inválido.");
 
     const { data: wallet, error: wErr } = await supabaseAdmin
       .from("wallets")
@@ -368,8 +368,6 @@ export const createCheckoutPayment = createServerFn({ method: "POST" })
         status: "pending",
         description: `Checkout: ${product.title} — ${data.customer_name}`,
         metadata: {
-          account_route: paymentRoute,
-          fee_route: feesResp.route,
           checkout_order_id: order.id,
           checkout_page_id: page.id,
           checkout_product_id: product.id,
@@ -388,7 +386,6 @@ export const createCheckoutPayment = createServerFn({ method: "POST" })
       .eq("id", order.id);
 
     const evoData = await callEvoPay("/pix/", {
-      route: paymentRoute,
       method: "POST",
       body: {
         amount: Number(amount.toFixed(2)),

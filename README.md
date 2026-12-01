@@ -23,3 +23,12 @@ Configure as variáveis de ambiente (`.env` / Vercel): Supabase, EvoPay, VAPID.
 Deploy na Vercel com as env de produção. Webhook PIX:
 
 `https://seu-dominio/api/public/payment-webhook`
+
+## Taxas
+
+Taxa única para todos os usuários (definida em `src/lib/fees-logic.ts`):
+recebimento PIX **R$ 1,50 fixo** · saque PIX **R$ 5,00 fixo**.
+
+## Problemas conhecidos
+
+- Login com "Failed to fetch": veja `docs/ERRO_LOGIN_FAILED_TO_FETCH.md`.

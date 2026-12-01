@@ -1,8 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { fetchPlatformFees, getUserPaymentRoute } from "./platform-fees.server";
-import { calculateDepositAmounts, calculateWithdrawalAmounts } from "./fees-logic";
+import { fetchPlatformFees } from "./platform-fees.server";
+import {
+  calculateDepositAmounts,
+  calculateWithdrawalAmounts,
+  MIN_DEPOSIT_AMOUNT,
+} from "./fees-logic";
 import { callEvoPay } from "./evopay-client.server";
 import { verifyTransactionPin } from "@/lib/utils";
 import {
@@ -71,10 +75,8 @@ function extractPixCodes(evoData: any): {
  */
 export const getPlatformFees = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabase, userId } = context;
-    const route = await getUserPaymentRoute(supabase, userId);
-    return await fetchPlatformFees(supabase, route);
+  .handler(async () => {
+    return await fetchPlatformFees();
   });
 
 /**
@@ -87,16 +89,23 @@ export const generatePixDeposit = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z
       .object({
-        amount: z.number().min(1, "O valor mínimo é R$ 1,00"),
+        amount: z
+          .number()
+          .min(
+            MIN_DEPOSIT_AMOUNT,
+            `O valor mínimo é R$ ${MIN_DEPOSIT_AMOUNT.toFixed(2).replace(".", ",")}`,
+          ),
       })
       .parse(data)
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    const paymentRoute = await getUserPaymentRoute(supabase, userId);
-    const feesResp = await fetchPlatformFees(supabase, paymentRoute);
+    const feesResp = await fetchPlatformFees();
     const { feeAmount, netAmount } = calculateDepositAmounts(data.amount, feesResp.deposit);
+    if (netAmount <= 0) {
+      throw new Error("Valor insuficiente após desconto da taxa.");
+    }
 
     try {
       const { data: wallet } = await supabase
@@ -114,7 +123,7 @@ export const generatePixDeposit = createServerFn({ method: "POST" })
           type: "deposit",
           status: "pending",
           description: "Depósito Pix",
-          metadata: { account_route: paymentRoute, fee_route: feesResp.route },
+          metadata: {},
         })
         .select()
         .single();
@@ -122,7 +131,7 @@ export const generatePixDeposit = createServerFn({ method: "POST" })
       if (txError) throw new Error(txError.message);
 
       // Official EvoPay payload (camelCase) — docs.partners.evopay.cash
-      const evoData = await callEvoPay("/pix/", { route: paymentRoute, 
+      const evoData = await callEvoPay("/pix/", {
         method: "POST",
         body: {
           amount: Number(data.amount.toFixed(2)),
@@ -143,8 +152,6 @@ export const generatePixDeposit = createServerFn({ method: "POST" })
             ...((tx as any).metadata || {}),
             provider_raw: evoData,
             clientReference: String(tx.id),
-            account_route: paymentRoute,
-            fee_route: feesResp.route,
           },
         })
         .eq("id", tx.id);
@@ -209,7 +216,7 @@ export const requestPixWithdrawal = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .single();
 
-    const feesResp = await fetchPlatformFees(supabase, await getUserPaymentRoute(supabase, userId));
+    const feesResp = await fetchPlatformFees();
     const { feeAmount, payoutAmount, totalDebit } = calculateWithdrawalAmounts(
       data.amount,
       feesResp.withdrawal
@@ -217,7 +224,7 @@ export const requestPixWithdrawal = createServerFn({ method: "POST" })
 
     if (payoutAmount <= 0) throw new Error("Valor inválido para saque.");
 
-    // Saque mínimo R$ 10,00 (WHITE e BLACK)
+    // Saque mínimo R$ 10,00
     if (data.amount < 10) {
       throw new Error("O valor mínimo para saque é R$ 10,00.");
     }
@@ -241,8 +248,6 @@ export const requestPixWithdrawal = createServerFn({ method: "POST" })
           pix_key: data.pixKey,
           pix_type: data.pixKeyType,
           payout: payoutAmount,
-          account_route: feesResp.route,
-          fee_route: feesResp.route,
         },
       })
       .select()
@@ -259,8 +264,7 @@ export const requestPixWithdrawal = createServerFn({ method: "POST" })
 
     try {
       // Recipient receives amount minus platform fee (fee is deducted from the amount)
-      const paymentRoute = await getUserPaymentRoute(supabase, userId);
-      const evoData = await callEvoPay("/pix/cash-out", { route: paymentRoute, 
+      const evoData = await callEvoPay("/pix/cash-out", {
         method: "POST",
         body: {
           amount: Number(payoutAmount.toFixed(2)),
@@ -309,7 +313,7 @@ export const requestPixWithdrawal = createServerFn({ method: "POST" })
 /**
  * Pay a scanned PIX QR Code using wallet balance.
  * Debits (amount + withdrawal fixed fee). Recipient receives `amount`.
- * Platform keeps the fixed fee (default R$ 0,80).
+ * Platform keeps the fixed fee (R$ 5,00), descontada do valor informado.
  */
 export const payPixQrCode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -391,7 +395,7 @@ export const payPixQrCode = createServerFn({ method: "POST" })
       throw new Error("Informe o valor do pagamento.");
     }
 
-    const feesResp = await fetchPlatformFees(supabase, await getUserPaymentRoute(supabase, userId));
+    const feesResp = await fetchPlatformFees();
     const { feeAmount, payoutAmount, totalDebit } = calculateWithdrawalAmounts(
       payAmount,
       feesResp.withdrawal,
@@ -442,8 +446,7 @@ export const payPixQrCode = createServerFn({ method: "POST" })
     });
 
     try {
-      const paymentRoute = await getUserPaymentRoute(supabase, userId);
-      const evoData = await callEvoPay("/pix/cash-out", { route: paymentRoute, 
+      const evoData = await callEvoPay("/pix/cash-out", {
         method: "POST",
         body: {
           amount: Number(payoutAmount.toFixed(2)),
@@ -660,7 +663,6 @@ export const syncPendingDeposit = createServerFn({ method: "POST" })
       return { status: tx.status, alreadyProcessed: true, credited: 0 };
     }
 
-    const paymentRoute = await getUserPaymentRoute(supabase, userId);
     const providerId = tx.provider_id;
     if (!providerId) {
       throw new Error(
@@ -677,7 +679,7 @@ export const syncPendingDeposit = createServerFn({ method: "POST" })
     ];
     for (const path of attempts) {
       try {
-        evoStatus = await callEvoPay(path, { method: "GET", route: paymentRoute });
+        evoStatus = await callEvoPay(path, { method: "GET" });
         if (evoStatus) break;
       } catch (e: any) {
         console.warn("[syncPendingDeposit] status attempt failed", path, e?.message);

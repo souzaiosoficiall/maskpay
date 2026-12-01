@@ -26,10 +26,8 @@ function RatesPage() {
     );
   }
 
-  const routeLabel = fees?.route === 'BLACK' ? 'BLACK' : 'WHITE';
-  const depositPct = fees?.deposit?.percentage ?? (routeLabel === 'BLACK' ? 7.9 : 2.49);
-  const depositFixed = fees?.deposit?.fixed ?? (routeLabel === 'BLACK' ? 1 : 0.4);
-  const withdrawFixed = fees?.withdrawal?.fixed ?? (routeLabel === 'BLACK' ? 1 : 0.8);
+  const depositFixed = fees?.deposit?.fixed ?? 1.5;
+  const withdrawFixed = fees?.withdrawal?.fixed ?? 5;
 
   const fmtMoney = (n: number) =>
     `R$ ${Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -37,11 +35,11 @@ function RatesPage() {
   const rates = [
     { 
       title: 'Recebimento PIX', 
-      rate: `${Number(depositPct).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`, 
-      fixed: fmtMoney(depositFixed), 
+      rate: fmtMoney(depositFixed), 
+      fixed: 'Taxa fixa', 
       icon: Wallet, 
-      description: 'Taxa descontada do valor recebido',
-      isFixedOnly: false,
+      description: 'Descontada do valor recebido',
+      isFixedOnly: true,
     },
     { 
       title: 'Saque PIX', 
@@ -58,17 +56,11 @@ function RatesPage() {
       <div>
         <h1 className="text-4xl font-black tracking-tighter uppercase mb-2">Taxas</h1>
         <p className="text-muted-foreground font-semibold text-base">
-          Visualize as taxas aplicadas na sua conta
-          {fees?.route ? (
-            <span className="ml-2 inline-flex items-center rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-white">
-              Rota {routeLabel}
-            </span>
-          ) : null}
-          . A taxa sempre desconta do valor — nunca é bônus.
+          Taxas únicas, iguais para todas as contas. A taxa sempre desconta do valor — nunca é bônus.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {rates.map((item, i) => (
           <Card key={i} className="border-white/5 bg-background border-2 rounded-[2rem] p-2 hover:border-white/20 transition-all group">
             <CardHeader className="flex flex-row items-center justify-between pb-6">

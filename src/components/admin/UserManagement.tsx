@@ -23,10 +23,8 @@ interface UserManagementProps {
   isLoading: boolean;
   onUpdateStatus: (data: { userId: string, status: 'active' | 'blocked' | 'rejected' }) => void;
   onUpdateBalance: (data: { userId: string, amount: number, type: 'add' | 'set', description: string }) => void;
-  onUpdateRoute: (data: { userId: string, route: 'BLACK' | 'WHITE' }) => void | Promise<unknown>;
   onResetPassword: (userId: string) => void;
   onDeleteUser: (userId: string) => void;
-  isUpdatingRoute?: boolean;
 }
 
 export function UserManagement({ 
@@ -34,15 +32,12 @@ export function UserManagement({
   isLoading, 
   onUpdateStatus, 
   onUpdateBalance, 
-  onUpdateRoute, 
   onResetPassword,
   onDeleteUser,
-  isUpdatingRoute = false,
 }: UserManagementProps) {
   const [searchUser, setSearchUser] = useState('');
   const [userFilter, setUserFilter] = useState<'all' | 'pending' | 'active' | 'blocked'>('all');
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-  const [routeBusy, setRouteBusy] = useState(false);
 
   const selectedUser = users.find((u: any) => u.id === selectedUserId);
 
@@ -119,7 +114,6 @@ export function UserManagement({
                   <TableHead className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60 px-6">Usuário</TableHead>
                   <TableHead className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Situação</TableHead>
                   <TableHead className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Saldo</TableHead>
-                  <TableHead className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Rota</TableHead>
                   <TableHead className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Cadastro</TableHead>
                   <TableHead className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60 text-right px-6"></TableHead>
                 </TableRow>
@@ -141,9 +135,6 @@ export function UserManagement({
                     <TableCell>{renderStatusBadge(u.status || 'active')}</TableCell>
                     <TableCell className="text-xs font-bold text-white">
                       {(u.wallets?.[0]?.balance || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="text-[8px] font-black uppercase border-white/10">{u.account_route || 'WHITE'}</Badge>
                     </TableCell>
                     <TableCell className="text-[9px] text-muted-foreground/60 font-bold uppercase">
                       {format(new Date(u.created_at), 'dd/MM/yy')}
@@ -212,32 +203,6 @@ export function UserManagement({
                   <Label className="text-[9px] font-black uppercase text-muted-foreground/40 tracking-widest block mb-4">Ações Administrativas</Label>
                   
                   <div className="grid grid-cols-2 gap-2">
-                    <Button 
-                      size="sm"
-                      variant="outline"
-                      disabled={routeBusy || isUpdatingRoute}
-                      onClick={async () => {
-                        const current = (selectedUser.account_route || 'WHITE') as 'WHITE' | 'BLACK';
-                        const newRoute = current === 'BLACK' ? 'WHITE' : 'BLACK';
-                        setRouteBusy(true);
-                        try {
-                          await onUpdateRoute({ userId: selectedUser.id, route: newRoute });
-                        } catch (err) {
-                          console.error("Erro ao atualizar rota:", err);
-                        } finally {
-                          setRouteBusy(false);
-                        }
-                      }}
-                      className={cn(
-                        "rounded-xl text-[8px] font-black uppercase tracking-widest h-10 border-white/5 bg-white/5",
-                        selectedUser.account_route === 'BLACK' ? "text-primary border-primary/20" : "text-white"
-                      )}
-                    >
-                      {(routeBusy || isUpdatingRoute) ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />
-                      ) : null}
-                      Rota: {selectedUser.account_route || 'WHITE'} (trocar)
-                    </Button>
                     <Button 
                       size="sm"
                       variant="outline"

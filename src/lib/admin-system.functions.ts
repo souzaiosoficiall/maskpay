@@ -225,37 +225,6 @@ export const updateBalance = createServerFn({ method: "POST" })
     return { success: true };
   });
 
-export const updateAccountRoute = createServerFn({ method: "POST" })
-  .middleware([requireAdminRole])
-
-  .validator((data: unknown) => 
-
-    z.object({
-      userId: z.string().uuid(),
-      route: z.enum(['WHITE', 'BLACK']),
-    }).parse(data)
-  )
-  .handler(async ({ data, context }: { data: any, context: any }) => {
-    await ensureAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const { error } = await supabaseAdmin
-      .from('profiles')
-      .update({ account_route: data.route } as any)
-      .eq('id', data.userId);
-
-    if (error) throw new Error(error.message);
-
-    await supabaseAdmin.from('admin_logs' as any).insert({
-      admin_id: context.userId,
-      target_user_id: data.userId,
-      action: `ROUTE_UPDATE`,
-      details: { new_route: data.route }
-    } as any);
-
-    return { success: true };
-  });
-
 export const resetUserPassword = createServerFn({ method: "POST" })
   .middleware([requireAdminRole])
 
@@ -406,45 +375,6 @@ export const getAdminLogs = createServerFn({ method: "GET" })
       target: l.target_user_id ? profileMap[l.target_user_id] ?? null : null,
     }));
   });
-
-export const updatePlatformFees = createServerFn({ method: "POST" })
-  .middleware([requireAdminRole])
-  .validator((data: unknown) => 
-    z.object({
-      pix_deposit_fees: z.object({
-        percentage: z.number().min(0),
-        fixed: z.number().min(0)
-      }),
-      pix_withdrawal_fees: z.object({
-        fixed: z.number().min(0)
-      })
-    }).parse(data)
-  )
-  .handler(async ({ data, context }: { data: any, context: any }) => {
-    await ensureAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const updates = [
-      { key: 'pix_deposit_fees', value: { percentage: Number(data.pix_deposit_fees.percentage), fixed: Number(data.pix_deposit_fees.fixed) } },
-      { key: 'pix_withdrawal_fees', value: { fixed: Number(data.pix_withdrawal_fees.fixed) } }
-    ];
-
-    for (const update of updates) {
-      const { error } = await (supabaseAdmin.from('platform_configs' as any) as any)
-        .upsert(update, { onConflict: 'key' });
-      
-      if (error) throw new Error(error.message);
-    }
-
-    await supabaseAdmin.from('admin_logs' as any).insert({
-      admin_id: context.userId,
-      action: `UPDATE_PLATFORM_FEES`,
-      details: data
-    } as any);
-
-    return { success: true };
-  });
-
 
 export const getAdminDiagnostics = createServerFn({ method: "GET" })
   .middleware([requireAdminRole])

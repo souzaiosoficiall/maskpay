@@ -6,7 +6,6 @@ import { Label } from '@/components/ui/label';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { getPlatformFees } from '@/lib/payments.functions';
-import { updatePlatformFees } from '@/lib/admin-system.functions';
 import { resetSystem } from '@/lib/admin-reset.functions';
 import { Settings, Save, Loader2, Percent, DollarSign, RefreshCw, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -27,7 +26,6 @@ import {
 export function PlatformSettings() {
   const queryClient = useQueryClient();
   const fetchFees = useServerFn(getPlatformFees);
-  const doUpdateFees = useServerFn(updatePlatformFees);
   const doResetSystem = useServerFn(resetSystem);
 
   const { data: fees, isLoading } = useQuery({
@@ -35,28 +33,7 @@ export function PlatformSettings() {
     queryFn: () => fetchFees({}),
   });
 
-  const [depositPercent, setDepositPercent] = useState('2.49');
-  const [depositFixed, setDepositFixed] = useState('0.40');
-  const [withdrawalFixed, setWithdrawalFixed] = useState('0.80');
-
-  useEffect(() => {
-    if (fees) {
-      setDepositPercent(fees.deposit.percentage.toString());
-      setDepositFixed(fees.deposit.fixed.toString());
-      setWithdrawalFixed(fees.withdrawal.fixed.toString());
-    }
-  }, [fees]);
-
-  const updateMutation = useMutation({
-    mutationFn: (data: any) => doUpdateFees({ data }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['platform-fees'] });
-      toast.success('Configurações atualizadas com sucesso!');
-    },
-    onError: (error: any) => {
-      toast.error(error.message || 'Erro ao atualizar configurações.');
-    }
-  });
+  const fmt = (n?: number) => (n ?? 0).toFixed(2).replace('.', ',');
 
   const resetMutation = useMutation({
     mutationFn: () => doResetSystem({}),
@@ -68,19 +45,6 @@ export function PlatformSettings() {
       toast.error(error.message || 'Erro ao resetar o sistema.');
     }
   });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    updateMutation.mutate({
-      pix_deposit_fees: {
-        percentage: parseFloat(depositPercent),
-        fixed: parseFloat(depositFixed)
-      },
-      pix_withdrawal_fees: {
-        fixed: parseFloat(withdrawalFixed)
-      }
-    });
-  };
 
   if (isLoading) {
     return (
@@ -104,27 +68,15 @@ export function PlatformSettings() {
             </div>
             <div>
               <h3 className="text-xl font-black uppercase tracking-tighter">Taxas de Depósito</h3>
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Configuração de taxas para entradas via Pix</p>
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Taxa única para todos (definida no código)</p>
             </div>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Porcentagem (%)</Label>
-              <Input 
-                type="number" 
-                step="0.01" 
-                value={depositPercent}
-                onChange={(e) => setDepositPercent(e.target.value)}
-                className="bg-white/5 border-white/10 rounded-2xl h-14 font-bold"
-              />
-            </div>
-            <div className="space-y-2">
               <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Valor Fixo (R$)</Label>
               <Input 
-                type="number" 
-                step="0.01" 
-                value={depositFixed}
-                onChange={(e) => setDepositFixed(e.target.value)}
+                readOnly
+                value={fmt(fees?.deposit.fixed)}
                 className="bg-white/5 border-white/10 rounded-2xl h-14 font-bold"
               />
             </div>
@@ -138,17 +90,15 @@ export function PlatformSettings() {
             </div>
             <div>
               <h3 className="text-xl font-black uppercase tracking-tighter">Taxas de Saque</h3>
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Configuração de taxas para retiradas via Pix</p>
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Taxa única para todos (definida no código)</p>
             </div>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-2">
               <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Valor Fixo (R$)</Label>
               <Input 
-                type="number" 
-                step="0.01" 
-                value={withdrawalFixed}
-                onChange={(e) => setWithdrawalFixed(e.target.value)}
+                readOnly
+                value={fmt(fees?.withdrawal.fixed)}
                 className="bg-white/5 border-white/10 rounded-2xl h-14 font-bold"
               />
             </div>
@@ -156,7 +106,7 @@ export function PlatformSettings() {
         </Card>
       </div>
 
-      <div className="flex flex-col md:flex-row justify-between items-center gap-6 pt-10 border-t border-white/5">
+      <div className="flex flex-col md:flex-row justify-end items-center gap-6 pt-10 border-t border-white/5">
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button 
@@ -192,18 +142,6 @@ export function PlatformSettings() {
           </AlertDialogContent>
         </AlertDialog>
 
-        <Button 
-          onClick={handleSubmit}
-          disabled={updateMutation.isPending}
-          className="bg-white text-black hover:bg-white/90 px-10 h-16 rounded-2xl text-sm font-black uppercase tracking-[0.2em] transition-all w-full md:w-auto"
-        >
-          {updateMutation.isPending ? (
-            <Loader2 className="w-4 h-4 animate-spin mr-2" />
-          ) : (
-            <Save className="w-4 h-4 mr-2" />
-          )}
-          Salvar Alterações
-        </Button>
       </div>
     </motion.div>
   );

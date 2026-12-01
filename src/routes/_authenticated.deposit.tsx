@@ -80,6 +80,10 @@ function DepositPage() {
       toast.error('Informe um valor válido para o depósito.');
       return;
     }
+    if (parseFloat(amount) < 2) {
+      toast.error('O valor mínimo para depósito é R$ 2,00.');
+      return;
+    }
 
     setLoading(true);
     try {

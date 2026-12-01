@@ -83,7 +83,7 @@ function PayQrPage() {
     staleTime: 60_000,
   });
 
-  const feeFixed = Number(fees?.withdrawal?.fixed ?? 0.8);
+  const feeFixed = Number(fees?.withdrawal?.fixed ?? 5);
 
   const { data: profile, refetch: refetchProfile } = useQuery({
     queryKey: ['profile'],

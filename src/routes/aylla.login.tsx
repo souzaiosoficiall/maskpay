@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
+import { isNetworkError, logAuthNetworkError, NETWORK_ERROR_MESSAGE } from '@/lib/auth-errors';
 import { adminSupabase as supabase } from '@/integrations/supabase/admin-client';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -67,6 +68,11 @@ function AdminLoginPage() {
         return;
       }
 
+      if (signInError && isNetworkError(signInError)) {
+        logAuthNetworkError('admin-login', signInError);
+        throw new Error(NETWORK_ERROR_MESSAGE);
+      }
+
       console.log("Tentando bypass...");
       const result = await adminLoginBypass({
         data: {
@@ -112,7 +118,10 @@ function AdminLoginPage() {
     } catch (err: any) {
       console.error("Erro no login:", err);
       let msg = err.message || "Erro ao entrar.";
-      if (msg.includes('Invalid login credentials') || msg.includes('Email not confirmed')) {
+      if (isNetworkError(err)) {
+        logAuthNetworkError('admin-login', err);
+        msg = NETWORK_ERROR_MESSAGE;
+      } else if (msg.includes('Invalid login credentials') || msg.includes('Email not confirmed')) {
         msg = 'E-mail ou senha incorretos.';
       }
       setError(msg);

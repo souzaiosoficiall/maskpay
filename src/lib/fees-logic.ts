@@ -21,6 +21,21 @@ export interface PlatformFees {
   };
 }
 
+/**
+ * TAXAS ÚNICAS DA PLATAFORMA (iguais para todos os usuários).
+ * Para alterar no futuro, mude apenas os valores abaixo e faça um novo deploy.
+ *
+ *   Recebimento (depósito PIX): R$ 1,50 FIXO (0%)
+ *   Saque / Pagar QR:            R$ 5,00 FIXO
+ */
+export const PLATFORM_FEES: PlatformFees = {
+  deposit: { percentage: 0, fixed: 1.5 },
+  withdrawal: { fixed: 5.0 },
+};
+
+/** Menor valor de recebimento que ainda deixa saldo líquido positivo (> taxa fixa). */
+export const MIN_DEPOSIT_AMOUNT = 2;
+
 /** Depósito: taxa descontada do valor pago. */
 export function calculateDepositAmounts(amount: number, fees: PlatformFees["deposit"]) {
   const percentageFee = (amount * fees.percentage) / 100;
